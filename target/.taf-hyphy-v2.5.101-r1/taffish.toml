@@ -1,0 +1,48 @@
+[package]
+name = "hyphy"
+kind = "tool"
+version = "2.5.101"
+release = 1
+license = "Apache-2.0"
+main = "src/main.taf"
+
+[repository]
+url = "https://github.com/taffish/hyphy"
+
+[command]
+name = "taf-hyphy"
+
+[runtime]
+pipe = true
+command_mode = true
+
+[container]
+image = "ghcr.io/taffish/hyphy:2.5.101-r1"
+dockerfile = "docker/Dockerfile"
+build_platforms = "linux/amd64,linux/arm64"
+
+[meta]
+domain = "bio"
+categories = ["phylogenetics", "molecular-evolution", "selection-analysis", "recombination"]
+keywords = ["HyPhy", "HBL", "phylogeny", "molecular evolution", "natural selection", "dN/dS", "codon models", "recombination", "MPI", "OpenMP"]
+
+[upstream]
+name = "HyPhy"
+type = "github"
+repo = "veg/hyphy"
+homepage = "https://www.hyphy.org/"
+release_url = "https://github.com/veg/hyphy/releases/tag/2.5.101"
+downloads = "https://github.com/veg/hyphy/archive/refs/tags/2.5.101.tar.gz"
+version = "2.5.101"
+commit = "646e16eb4243e5e5588ac340483fcb987552751d"
+license = "MIT"
+citation = "Kosakovsky Pond SL, Poon AFY, Velazquez R, Weaver S, Hepler NL, Murrell B, Shank SD, Magalis BR, Bouvier D, Nekrutenko A, Wisotsky S, Spielman SJ, Frost SDW, Muse SV. HyPhy 2.5-A Customizable Platform for Evolutionary Hypothesis Testing Using Phylogenies. Mol Biol Evol. 2020;37(1):295-299."
+doi = "10.1093/molbev/msz197"
+pmid = "31504749"
+watch = "tags"
+
+[smoke]
+backend = "docker"
+timeout = 180
+exist = ["hyphy", "HYPHYMP", "HYPHYMPI", "mpirun", "hyphy-smoke"]
+test = ["hyphy-smoke identity", "hyphy-smoke help", "hyphy-smoke hbl", "hyphy-smoke slac", "hyphy-smoke compressed", "hyphy-smoke mpi"]
