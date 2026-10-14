@@ -1,0 +1,6 @@
+{
+  "artifact": "taf-hyphy-v2.5.103-r1",
+  "schema": "taffish.build/v1",
+  "source_sha256": "3fd2b38d9f084f217a0cddc50603591c2cf5f4c159a4e4a258c9de3859483a27",
+  "wrapper_sha256": "370689ad966ad3bf364e4a48509376a0d097425c77a82e11fc6ff3844a2f7d9d"
+}

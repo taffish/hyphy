@@ -7,12 +7,12 @@ Package identity:
 - name: `hyphy`
 - command: `taf-hyphy`
 - kind: `tool`
-- version: `2.5.101-r1`
+- version: `2.5.103-r1`
 - license: Apache-2.0
 - upstream: [veg/hyphy](https://github.com/veg/hyphy)
-- upstream tag: `2.5.101`
-- container image: `ghcr.io/taffish/hyphy:2.5.101-r1`
-- runtime identity: `hyphy 2.5.101 for Linux on x86_64/arm64`
+- upstream tag: `2.5.103`
+- container image: `ghcr.io/taffish/hyphy:2.5.103-r1`
+- runtime identity: `HYPHY 2.5.103(MP)` or `HYPHY 2.5.103(MPI)` for Linux
 
 ## What This App Packages
 
@@ -22,8 +22,16 @@ selection, recombination, molecular-clock and model testing, plus the HyPhy
 Batch Language (HBL) for custom analyses.
 
 The app exposes upstream `hyphy` without an app-specific argument shim. It is
-built from the exact `2.5.101` source archive for native `linux/amd64` and
+built from the exact `2.5.103` source archive for native `linux/amd64` and
 `linux/arm64`, and includes the complete installed standard analysis library.
+
+## Release Changes
+
+Upstream 2.5.103 supersedes 2.5.102, whose executable still reported 2.5.101.
+It includes GARD AICc/preflight and breakpoint-coordinate fixes, optimizer
+numerical-error handling, and BUSTED-PH/contrast-MEME corrections. This app
+builds the official 2.5.103 source without changing scientific algorithms.
+See the [upstream release](https://github.com/veg/hyphy/releases/tag/2.5.103).
 
 ## Scope
 
@@ -39,14 +47,14 @@ HyPhy consumes prepared alignments and trees; it does not replace an aligner
 or general-purpose tree inference program. The separate `hyphy-analyses`
 repository is not bundled, but additional HBL files can be supplied normally.
 
-The current 2.5.101 CMake project builds the Linux CLI/OpenMP and MPI
+The current 2.5.103 CMake project builds the Linux CLI/OpenMP and MPI
 executables; it does not define the shared-library target mentioned by legacy
 upstream README text. Consequently this app does not claim or package
 `libhyphy`, Python bindings, or R bindings.
 
 ## Container Contents
 
-- `hyphy` and `HYPHYMP`: OpenMP multithreaded HyPhy 2.5.101
+- `hyphy` and `HYPHYMP`: OpenMP multithreaded HyPhy 2.5.103
 - `HYPHYMPI` and `mpirun`: MPI executable and Open MPI launcher
 - `/opt/hyphy/share/hyphy/`: complete upstream analyses, models, genetic
   codes, HBL libraries, and small upstream data resources
@@ -58,6 +66,9 @@ No compiler, headers, CMake tree, source checkout, Python, or R runtime is in
 the final image.
 
 ## Usage
+
+After the maintainer publishes this candidate, install with
+`taf install hyphy 2.5.103-r1`. The installed command is `taf-hyphy`.
 
 Show the upstream command summary and exact runtime identity:
 
@@ -78,7 +89,7 @@ taf-hyphy hyphy meme --help
 Run SLAC on an in-frame codon alignment containing or accompanied by a tree:
 
 ```sh
-taf-hyphy hyphy CPU=8 slac \
+taf-hyphy hyphy CPU=8 ENV=RANDOM_SEED=123 slac \
   --alignment coding-alignment.nex \
   --branches All \
   --output coding-alignment.SLAC.json
@@ -87,7 +98,7 @@ taf-hyphy hyphy CPU=8 slac \
 Run a custom HBL program:
 
 ```sh
-taf-hyphy hyphy analysis.bf argument1 "argument 2"
+taf-hyphy hyphy analysis.bf argument1
 ```
 
 Start the upstream interactive analysis selector in a terminal:
@@ -103,6 +114,29 @@ taf-hyphy mpirun -np 4 HYPHYMPI gard \
   --alignment alignment.nex \
   --output alignment.GARD.json
 ```
+
+## Backend Selection
+
+Ordinary analyses use the same wrapper command on Docker, Podman, or Apptainer.
+For example, the following launch two local MPI ranks; use an MPI-capable
+analysis such as GARD:
+
+```sh
+TAFFISH_CONTAINER_BACKEND=docker taf-hyphy mpirun -np 2 HYPHYMPI CPU=1 gard --alignment alignment.nex --output docker.GARD.json
+TAFFISH_CONTAINER_BACKEND=podman taf-hyphy mpirun -np 2 HYPHYMPI CPU=1 gard --alignment alignment.nex --output podman.GARD.json
+TAFFISH_CONTAINER_BACKEND=apptainer taf-hyphy mpirun -np 2 HYPHYMPI CPU=1 gard --alignment alignment.nex --output apptainer.GARD.json
+```
+
+Apptainer requires native Linux of a matching architecture and the site's normal
+user/network-namespace permissions. On macOS use Docker or Podman; do not treat
+a VM/emulated image as native Linux evidence. Multi-node MPI, cluster launcher
+integration, host/container MPI ABI matching and scheduler policies are not
+validated here. Use a site-tested HyPhy/MPI installation for multi-node work.
+
+The wrapper makes the current working directory available for inputs and
+persistent outputs. Work in a new analysis directory and explicitly choose
+output paths; upstream methods may also write adjacent fit/sidecar files.
+Keep original inputs backed up or use a writable working copy.
 
 ## Command Mode
 
@@ -138,14 +172,33 @@ analysis, so use an explicit output path in scripted runs.
 
 Native images support `linux/amd64` and `linux/arm64`. OpenMP analyses use
 `CPU=N`; if omitted, HyPhy may see all CPUs exposed by the container backend.
-MPI jobs need at least two ranks and additional memory per rank. Runtime and
+MPI jobs use one process per rank and additional memory per rank. Runtime and
 memory vary strongly with alignment length, taxon count, model, partitions,
 and resampling settings.
 
 The standard library lives at `/opt/hyphy/share/hyphy`. It is selected through
 the upstream `HYPHY_PATH` mechanism and is also compiled into the executable's
 default path. Advanced users can override it per invocation with
-`LIBPATH=/path`.
+`LIBPATH=/path`; the replacement library must be complete and readable inside
+the container. Place it under the wrapper's working directory, for example
+`taf-hyphy hyphy LIBPATH=./my-library analysis.bf`. There is no automatic
+download or resource-discovery layer to disable.
+
+Resource classification: these are small source-versioned statistical model
+definitions, genetic codes and HBL support data, not separately downloaded ML
+weights or a large external database family. They ship read-only once per image
+and are reusable by ordinary users without a writable installation tree.
+User alignments, trees, custom HBL and fitted models are project-specific
+inputs/outputs. Consequently a personal/system-wide download installer,
+catalog selection, resume and shared-resource auto-mount are not applicable;
+do not create a second mutable copy of the bundled library. Its upstream MIT
+license and source provenance are retained. Sites may share their own prepared
+inputs read-only via normal backend binds; no app-managed external repository
+is assumed.
+
+For repeatability, pin both `CPU=N` and `ENV=RANDOM_SEED=N` as well as input,
+model, analysis and app version. Parallel floating-point reductions can differ
+with thread count/platform; package smoke is not a scientific equivalence claim.
 
 For portable amd64 images the build disables build-host AVX and SSE4
 auto-detection and uses the generic HyPhy kernel. arm64 keeps the upstream
@@ -160,7 +213,7 @@ included.
 
 [Datamonkey](https://www.datamonkey.org/) is a separate online analysis
 service, and [HyPhy Vision](https://vision.hyphy.org/) is a separate online
-viewer for HyPhy JSON. Neither is a HyPhy 2.5.101 entry point or runtime
+viewer for HyPhy JSON. Neither is a HyPhy 2.5.103 entry point or runtime
 dependency, so neither is embedded in this container. Uploading biological
 data or result JSON to those services leaves the local TAFFISH execution
 boundary; review privacy and institutional policy first.
@@ -176,7 +229,7 @@ and pass the TAFFISH GUI rules and checklist independently.
 Normal local analyses and all package smoke tests run without a network.
 HyPhy's HBL language nevertheless includes the libcurl-backed `GetURL`
 primitive, and some historical bundled handbook examples reference old HTTP
-URLs. In upstream 2.5.101, `GetURL` disables TLS peer and host verification.
+URLs. In upstream 2.5.103, `GetURL` disables TLS peer and host verification.
 Do not rely on it for trusted or sensitive downloads. Fetch remote inputs with
 a verified external process, check their hashes, and then pass local files to
 HyPhy.
@@ -197,13 +250,39 @@ HyPhy.
 Independent, fresh, network-disabled smoke containers verify exact version and
 source provenance, command and analysis help, direct HBL standard-library
 execution, a real SLAC JSON result from plain and gzip-compressed alignments,
-and a two-rank `MPISend`/`MPIReceive` round trip. The same suite runs on both
-declared architectures. It does not replace scientific validation on a
-production alignment.
+a two-rank `MPISend`/`MPIReceive` round trip, and valid/singular AICc cases.
+The current candidate passed 91 fresh exact probes and 69 real wrapper checks:
+
+| Capability | Docker | Podman | Apptainer |
+| --- | --- | --- | --- |
+| Native amd64 exact offline smoke | PASS normal + read-only | PASS normal + read-only | PASS contained read-only SIF |
+| Native arm64 exact offline smoke | PASS normal + read-only | Not separately validated | Not separately validated |
+| Ordinary-user bound output, custom HBL/library, local two-rank MPI | PASS on amd64 | PASS on amd64 | PASS on amd64 |
+
+The arm64 exact suite includes HBL, SLAC, gzip, MPI and AICc. Additional local
+arm64 wrapper checks were interrupted when Docker Desktop stopped; they are
+not counted as a complete wrapper pass. The native-platform and backend axes
+above are independently covered; no app-specific backend/mount/architecture
+coupling was found. ARM64 Podman/Apptainer combinations and multi-node MPI are
+not separately validated. Actual post-publication Index/Action failures must
+be repaired through a new immutable release, never by replacing an old tag.
+
+Uncompressed image sizes are 216,130,655 bytes (amd64) and 225,470,175 bytes
+(arm64). On amd64 the installed HyPhy tree is 11 MiB; runtime libraries dominate
+the image. Source, build tools and apt download/list caches are excluded; no
+large, clearly dispensable runtime payload was identified.
+
+Build-time checks
+are limited to version, help, tiny HBL and library linkage; MPI and full analysis
+smoke run at runtime. This does not replace scientific validation on production
+alignments or exhaustive verification of all upstream methods.
 
 ## License and Citation
 
 TAFFISH app packaging: Apache-2.0. HyPhy remains MIT licensed.
+The upstream-derived CD2 smoke fixture retains its notice in
+`NOTICE` and `THIRD_PARTY_LICENSES/HyPhy.txt`; image-side upstream and Debian
+dependency notices are retained in their installed documentation paths.
 
 Please cite HyPhy as requested upstream:
 

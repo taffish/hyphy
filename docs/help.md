@@ -1,86 +1,81 @@
-hyphy 2.5.101-r1
+hyphy 2.5.103-r1
 
 Purpose:
-  Run HyPhy evolutionary hypothesis tests, standard selection and
-  recombination analyses, or custom HyPhy Batch Language (HBL) programs.
+  Run evolutionary hypothesis tests, selection/recombination analyses,
+  or custom HyPhy Batch Language (HBL) programs on prepared data.
 
 Usage:
   taf-hyphy -- --help
   taf-hyphy -- --version
   taf-hyphy hyphy ANALYSIS [options]
   taf-hyphy hyphy FILE.bf [arguments]
-  taf-hyphy mpirun -np N HYPHYMPI ANALYSIS [options]
 
 Common workflows:
-  Inspect one standard analysis:
+  Find the required inputs for a method:
     taf-hyphy hyphy slac --help
     taf-hyphy hyphy meme --help
 
-  Run an OpenMP analysis:
-    taf-hyphy hyphy CPU=8 slac --alignment coding.nex \
-      --branches All --output coding.SLAC.json
+  Run SLAC on a codon alignment with an embedded tree:
+    taf-hyphy hyphy CPU=8 ENV=RANDOM_SEED=123 slac \
+      --alignment coding.nex --branches All --output coding.SLAC.json
 
-  Run a custom HBL program:
-    taf-hyphy hyphy analysis.bf argument1 "argument 2"
-
-  Run an MPI analysis:
-    taf-hyphy mpirun -np 4 HYPHYMPI gard \
-      --alignment alignment.nex --output alignment.GARD.json
-
-  Start the interactive upstream selector:
+  Run a custom HBL program or open the interactive selector:
+    taf-hyphy hyphy analysis.bf
     taf-hyphy -- -i
 
-Packaged commands:
-  hyphy      OpenMP-enabled default CLI and HBL interpreter.
-  HYPHYMP    Upstream-compatible alias for hyphy.
-  HYPHYMPI   MPI-enabled HyPhy executable.
-  mpirun     Open MPI launcher for HYPHYMPI.
+  Run two local MPI ranks with one thread per rank:
+    TAFFISH_CONTAINER_BACKEND=docker taf-hyphy mpirun -np 2 HYPHYMPI \
+      CPU=1 gard --alignment alignment.nex --output docker.GARD.json
+    TAFFISH_CONTAINER_BACKEND=podman taf-hyphy mpirun -np 2 HYPHYMPI \
+      CPU=1 gard --alignment alignment.nex --output podman.GARD.json
+    TAFFISH_CONTAINER_BACKEND=apptainer taf-hyphy mpirun -np 2 HYPHYMPI \
+      CPU=1 gard --alignment alignment.nex --output apptainer.GARD.json
 
-Analysis discovery and help:
-  taf-hyphy -- --help
-  taf-hyphy hyphy ANALYSIS --help
-  taf-hyphy -- --version
+Commands:
+  hyphy / HYPHYMP  OpenMP CLI and HBL interpreter (same executable).
+  HYPHYMPI        MPI executable; launch through mpirun.
+  hyphy ANALYSIS --help lists required and conditional method arguments.
 
-Inputs:
-  Alignment   FASTA, NEXUS, PHYLIP, or MEGA sequence alignment.
-  Tree        Newick tree, embedded or supplied with --tree when supported.
-  HBL file    Custom analysis using packaged or user HBL libraries.
-  JSON        Method-specific prior result, fit, or visualization result.
+Inputs and outputs:
+  Alignments: FASTA, NEXUS, PHYLIP or MEGA; requirements vary by method.
+  Trees: matching Newick tip names, embedded or --tree when supported.
+  Codon methods: in-frame alignment, correct genetic code, valid stop codons.
+  HBL: local programs; prior JSON/fits may be method-specific inputs.
+  --output normally writes result JSON; methods may add fits, trees or tables.
+  Use a new writable work directory, keep inputs backed up and set output paths.
+  The wrapper shares this directory; methods may overwrite outputs or write
+  adjacent sidecars. Move working copies of inputs here when necessary.
 
-Key outputs:
-  *.json      Structured standard-analysis result from --output.
-  Other files Method-specific fits, snapshots, trees, and tables.
-  stdout      Analysis banner, progress, summaries, and diagnostics.
+Resources and runtime:
+  Native linux/amd64 and linux/arm64; Docker or Podman on macOS.
+  Apptainer needs matching native Linux and site-permitted user namespaces.
+  Standard analyses/models/genetic codes are bundled, readable and offline:
+    /opt/hyphy/share/hyphy
+  No external database/model download is needed for these analyses.
+  A complete custom library under the working directory can be selected with:
+    taf-hyphy hyphy LIBPATH=./my-library analysis.bf
+  Limit OpenMP with CPU=N; MPI starts N separate processes, with memory per rank.
+  Fix CPU and ENV=RANDOM_SEED for repeated runs; cross-platform rounding can vary.
+  Multi-node MPI is not validated; use a site-tested installation instead.
 
-Platform and resources:
-  Native linux/amd64 and linux/arm64 images are provided.
-  Set CPU=N for OpenMP thread limits. MPI uses one HYPHYMPI process per rank.
-  Runtime and memory depend on taxa, sites, models, partitions, and sampling.
-  The complete standard library is in /opt/hyphy/share/hyphy.
+Troubleshooting:
+  "slac: not found": use taf-hyphy hyphy slac, not taf-hyphy slac.
+  Unexpected prompts: inspect ANALYSIS --help and supply all required options.
+  Data errors: check codon frame, tip names, genetic code and branch labels.
+  For paths containing spaces, preserve literal quotes through command mode:
+    taf-hyphy hyphy "'analysis folder/analysis.bf'"
+  HBL GetURL disables upstream TLS verification: fetch and verify inputs
+  externally, then pass local files. Do not use it for trusted downloads.
+  No local desktop GUI is supplied. Online Datamonkey/HyPhy Vision are
+  separate services; consider data privacy before uploading inputs/results.
 
-Boundaries:
-  Use "taf-hyphy hyphy ANALYSIS ..."; a bare analysis name is treated as an
-  executable by TAFFISH command mode.
-  Inputs must already be aligned and trees prepared; no aligner is bundled.
-  The old desktop GUIs are unsupported and not packaged.
-  Datamonkey and HyPhy Vision are separate online services, not local commands.
-  The alternative WebAssembly/browser bundle is not part of this native app.
-  No libhyphy shared library or Python/R language binding is packaged.
-  HBL GetURL exists but upstream disables TLS verification; prefer verified
-  external downloads and local input files.
-  Production scientific validity is outside the package smoke-test boundary.
+Wrapper options:
+  --help       This usage help.
+  --version    Wrapper version; use -- --version for HyPhy itself.
+  --compile    Show generated wrapper shell.
+  --           Pass option-leading arguments to the default hyphy command.
 
-Detailed documentation:
+Further help:
   https://github.com/taffish/hyphy
   https://www.hyphy.org/getting-started/
   https://hyphy.org/tutorials/CLI-tutorial/
-
-Wrapper options:
-  taf-hyphy --help       Show this TAFFISH help.
-  taf-hyphy --version    Show TAFFISH wrapper version.
-  taf-hyphy --compile    Print generated wrapper shell code.
-  taf-hyphy -- --help    Pass --help to the default hyphy command.
-
-Notes:
-  Codon analyses require in-frame data, a matching genetic code, valid stops,
-  and tree tip names that exactly match alignment sequence names.

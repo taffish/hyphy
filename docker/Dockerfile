@@ -1,11 +1,16 @@
-FROM debian:12-slim AS builder
+ARG DEBIAN_IMAGE=debian:12-slim@sha256:7c7b2c966bc9ee8cedfeef67e0e279108992c77681fa595db4a9d65c06ccc587
+FROM ${DEBIAN_IMAGE} AS builder
+# 构建来源维护：DEBIAN_IMAGE 的 digest 固定基础镜像，不保证 registry 永久可得，亦不锁定后续 APT 安装。
+# 以下排错不提供材料备份；采用新材料须在候选中重验，已发布身份只能通过后继 release 修复。
 
-ARG HYPHY_VERSION=2.5.101
-ARG HYPHY_COMMIT=646e16eb4243e5e5588ac340483fcb987552751d
-ARG HYPHY_SOURCE_SHA256=7eb3ff9c660e9a88b3e5f3ed8c553dc9ed6ab254259a9d00612d8347795c961f
+ARG HYPHY_VERSION=2.5.103
+ARG HYPHY_COMMIT=1ac8cf4e82efff0d0de09c1ad822b775d0191c7a
+ARG HYPHY_SOURCE_SHA256=e3602aa3add7f4d88c18038828bc49080a749dd377f9d41c92933fbf07d846c2
 
 ENV DEBIAN_FRONTEND=noninteractive
 
+# 构建工具、OpenBLAS/OpenMPI 等从活动 Debian 仓库安装，版本/可获得性可能变化。
+# 失败先查网络、仓库分支与包身份；恢复旧闭包需可信同版本包/快照，不静默换源或忽略缺包。
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
@@ -22,10 +27,13 @@ RUN set -eux; \
 
 WORKDIR /build
 
+# 此 URL 实际按 HYPHY_VERSION 的 tag 下载；HYPHY_COMMIT 仅写入 provenance，不是这里的下载 ref。
+# SHA256 不匹配先排除错误页/截断，再核对官方 tag 与记录 commit；不能只重算哈希就接纳新内容。
+# 旧归档须匹配原哈希；更换为 commit 来源或新材料仍需核验内容、重新构建并验证串行/MPI 及各声明平台。
 RUN set -eux; \
     curl --http1.1 -fSL --retry 5 --retry-delay 5 --retry-all-errors \
       -o hyphy.tar.gz \
-      "https://github.com/veg/hyphy/archive/refs/tags/${HYPHY_VERSION}.tar.gz"; \
+      "https://codeload.github.com/veg/hyphy/tar.gz/refs/tags/${HYPHY_VERSION}"; \
     echo "${HYPHY_SOURCE_SHA256}  hyphy.tar.gz" | sha256sum -c -; \
     mkdir source; \
     tar -xzf hyphy.tar.gz --strip-components=1 -C source; \
@@ -49,7 +57,8 @@ RUN set -eux; \
       "upstream_repo=https://github.com/veg/hyphy" \
       "upstream_tag=${HYPHY_VERSION}" \
       "upstream_commit=${HYPHY_COMMIT}" \
-      "source_archive=https://github.com/veg/hyphy/archive/refs/tags/${HYPHY_VERSION}.tar.gz" \
+      "source_archive=https://codeload.github.com/veg/hyphy/tar.gz/refs/tags/${HYPHY_VERSION}" \
+      "release_notes=https://github.com/veg/hyphy/releases/tag/${HYPHY_VERSION}" \
       "source_archive_sha256=${HYPHY_SOURCE_SHA256}" \
       "architecture=${arch}" \
       "cmake_flags=${cmake_simd_flags} -DTARGET_NATIVE=OFF" \
@@ -62,6 +71,7 @@ COPY docker/smoke /tmp/taffish-smoke
 RUN set -eux; \
     mkdir -p /opt/hyphy/share/taffish-smoke; \
     cp /tmp/taffish-smoke/language.bf \
+       /tmp/taffish-smoke/aicc.bf \
        /tmp/taffish-smoke/mpi.bf \
        /tmp/taffish-smoke/cd2-reduced.fna \
        /opt/hyphy/share/taffish-smoke/; \
@@ -69,9 +79,9 @@ RUN set -eux; \
       > /opt/hyphy/share/taffish-smoke/cd2-reduced.fna.gz; \
     rm -rf /tmp/taffish-smoke
 
-FROM debian:12-slim
+FROM ${DEBIAN_IMAGE}
 
-ARG HYPHY_VERSION=2.5.101
+ARG HYPHY_VERSION=2.5.103
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PATH=/opt/hyphy/bin:${PATH} \
@@ -81,6 +91,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
     TAFFISH_ENV=TAFFISH \
     TAFFISH_NAME=hyphy
 
+# runtime 同样使用活动 APT 仓库；更新运行库时须与 builder 的 OpenBLAS/OpenMPI 等 ABI 一起复核。
+# 下方 debian-packages.tsv 只记录最终已安装版本，不是完整重建锁；保留 ldd/版本及运行期功能门。
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
@@ -115,6 +127,6 @@ RUN set -eux; \
 WORKDIR /data
 
 LABEL org.opencontainers.image.title="HyPhy" \
-      org.opencontainers.image.version="2.5.101" \
+      org.opencontainers.image.version="2.5.103" \
       org.opencontainers.image.source="https://github.com/veg/hyphy" \
       org.opencontainers.image.licenses="MIT"
