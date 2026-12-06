@@ -1,4 +1,4 @@
-hyphy 2.5.103-r1
+hyphy 2.5.104-r1
 
 Purpose:
   Run evolutionary hypothesis tests, selection/recombination analyses,
@@ -55,7 +55,9 @@ Resources and runtime:
   A complete custom library under the working directory can be selected with:
     taf-hyphy hyphy LIBPATH=./my-library analysis.bf
   Limit OpenMP with CPU=N; MPI starts N separate processes, with memory per rank.
-  Fix CPU and ENV=RANDOM_SEED for repeated runs; cross-platform rounding can vary.
+  CPU is a thread limit; automatic tuning may select fewer threads.
+  Record thread/seed settings for repeated runs; rounding can vary.
+  For fixed threads see ENV=NUMBER_THREADS examples in the README.
   Multi-node MPI is not validated; use a site-tested installation instead.
 
 Troubleshooting:

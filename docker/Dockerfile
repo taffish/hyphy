@@ -3,9 +3,10 @@ FROM ${DEBIAN_IMAGE} AS builder
 # 构建来源维护：DEBIAN_IMAGE 的 digest 固定基础镜像，不保证 registry 永久可得，亦不锁定后续 APT 安装。
 # 以下排错不提供材料备份；采用新材料须在候选中重验，已发布身份只能通过后继 release 修复。
 
-ARG HYPHY_VERSION=2.5.103
-ARG HYPHY_COMMIT=1ac8cf4e82efff0d0de09c1ad822b775d0191c7a
-ARG HYPHY_SOURCE_SHA256=e3602aa3add7f4d88c18038828bc49080a749dd377f9d41c92933fbf07d846c2
+ARG HYPHY_VERSION=2.5.104
+ARG HYPHY_COMMIT=8756090f34916767d1c1f743cdd38a0adfc1a78e
+ARG HYPHY_SOURCE_SHA256=608b16322071453812be3c032d9ab575c74d245969c03dca298b2a041933d6a0
+ARG HYPHY_PATCH_SHA256=e3533dcedc57b5a0a7f68c86903ffa10ffbcf47075e0ffca7e063cb246459220
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -19,6 +20,7 @@ RUN set -eux; \
       cmake \
       curl \
       gzip \
+      patch \
       libcurl4-openssl-dev \
       libopenblas-dev \
       libopenmpi-dev \
@@ -30,13 +32,19 @@ WORKDIR /build
 # 此 URL 实际按 HYPHY_VERSION 的 tag 下载；HYPHY_COMMIT 仅写入 provenance，不是这里的下载 ref。
 # SHA256 不匹配先排除错误页/截断，再核对官方 tag 与记录 commit；不能只重算哈希就接纳新内容。
 # 旧归档须匹配原哈希；更换为 commit 来源或新材料仍需核验内容、重新构建并验证串行/MPI 及各声明平台。
+# Authorized numerical bracketing fix only; formulas, models and thresholds stay upstream.
+# Require the original file and patch hashes; never rebase this patch silently on a new upstream.
+COPY docker/patches/bracket-direction.patch /build/bracket-direction.patch
 RUN set -eux; \
-    curl --http1.1 -fSL --retry 5 --retry-delay 5 --retry-all-errors \
-      -o hyphy.tar.gz \
-      "https://codeload.github.com/veg/hyphy/tar.gz/refs/tags/${HYPHY_VERSION}"; \
+    curl -fL --retry 5 --retry-delay 3 --retry-all-errors --connect-timeout 20 --max-time 300 \
+      "https://codeload.github.com/veg/hyphy/tar.gz/refs/tags/${HYPHY_VERSION}" -o hyphy.tar.gz; \
+    echo "${HYPHY_PATCH_SHA256}  bracket-direction.patch" | sha256sum -c -; \
     echo "${HYPHY_SOURCE_SHA256}  hyphy.tar.gz" | sha256sum -c -; \
     mkdir source; \
     tar -xzf hyphy.tar.gz --strip-components=1 -C source; \
+    echo 'e6f04e43e756b930c9cc71376ed47ffd734de3dde9bd7c8ed9f81d1ce1ea86f7  source/src/core/likefunc.cpp' | sha256sum -c -; \
+    patch --batch --fuzz=0 -d source -p1 < bracket-direction.patch; \
+    echo '8e3769a143309c9dca637a35fd7e4ff5b73d7decadc6cb29a794cd386d6ecd0e  source/src/core/likefunc.cpp' | sha256sum -c -; \
     arch="$(dpkg --print-architecture)"; \
     case "$arch" in \
       amd64) cmake_simd_flags='-DNOAVX=ON -DNOSSE4=ON'; set -- -DNOAVX=ON -DNOSSE4=ON ;; \
@@ -53,13 +61,21 @@ RUN set -eux; \
     ln -s hyphy /opt/hyphy/bin/HYPHYMP; \
     mkdir -p /opt/hyphy/share/doc/hyphy /opt/hyphy/share/doc/taffish; \
     cp source/LICENSE source/README.md source/2.5.101.md /opt/hyphy/share/doc/hyphy/; \
+    cp bracket-direction.patch /opt/hyphy/share/doc/taffish/; \
+    mkdir -p /opt/hyphy/share/taffish-smoke/fubar/data; \
+    cp source/tests/hbltests/libv3/FUBAR-phase1.wbf source/tests/hbltests/libv3/shared.bf \
+      /opt/hyphy/share/taffish-smoke/fubar/; \
+    cp source/tests/hbltests/libv3/data/FUBAR-phase1.fas source/tests/hbltests/libv3/data/FUBAR-phase1.nwk \
+      /opt/hyphy/share/taffish-smoke/fubar/data/; \
     printf '%s\n' \
       "upstream_repo=https://github.com/veg/hyphy" \
       "upstream_tag=${HYPHY_VERSION}" \
       "upstream_commit=${HYPHY_COMMIT}" \
       "source_archive=https://codeload.github.com/veg/hyphy/tar.gz/refs/tags/${HYPHY_VERSION}" \
-      "release_notes=https://github.com/veg/hyphy/releases/tag/${HYPHY_VERSION}" \
+      "upstream_version_url=https://github.com/veg/hyphy/tree/${HYPHY_VERSION}" \
       "source_archive_sha256=${HYPHY_SOURCE_SHA256}" \
+      "local_patch=bracket-direction.patch" \
+      "local_patch_sha256=${HYPHY_PATCH_SHA256}" \
       "architecture=${arch}" \
       "cmake_flags=${cmake_simd_flags} -DTARGET_NATIVE=OFF" \
       > /opt/hyphy/share/doc/taffish/source.txt; \
@@ -81,7 +97,7 @@ RUN set -eux; \
 
 FROM ${DEBIAN_IMAGE}
 
-ARG HYPHY_VERSION=2.5.103
+ARG HYPHY_VERSION=2.5.104
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PATH=/opt/hyphy/bin:${PATH} \
@@ -108,6 +124,8 @@ RUN set -eux; \
 COPY --from=builder /opt/hyphy /opt/hyphy
 COPY docker/hyphy-smoke.sh /usr/local/bin/hyphy-smoke
 
+# MPI_Init may require runtime IPC/network facilities unavailable in BuildKit.
+# Exercise MPI identity and two-rank execution after the image is built.
 RUN set -eux; \
     chmod 0755 /usr/local/bin/hyphy-smoke; \
     ln -s /opt/hyphy/bin/hyphy /usr/local/bin/hyphy; \
@@ -115,11 +133,9 @@ RUN set -eux; \
     ln -s /opt/hyphy/bin/HYPHYMPI /usr/local/bin/HYPHYMPI; \
     dpkg-query -W -f='${Package}\t${Version}\t${Installed-Size}\n' \
       > /opt/hyphy/share/doc/taffish/debian-packages.tsv; \
-    hyphy --version | grep -F "HYPHY ${HYPHY_VERSION}"; \
-    hyphy --help | grep -F 'MEME'; \
-    HYPHYMP --version | grep -F "HYPHY ${HYPHY_VERSION}"; \
-    HYPHYMPI --version | grep -F "HYPHY ${HYPHY_VERSION}"; \
-    hyphy /opt/hyphy/share/taffish-smoke/language.bf | grep -F 'TAFFISH_HYPHY_HBL_OK'; \
+    hyphy-smoke identity-serial; \
+    hyphy-smoke help; \
+    hyphy-smoke hbl; \
     for binary in /opt/hyphy/bin/hyphy /opt/hyphy/bin/HYPHYMPI; do \
       if ldd "$binary" | grep -F 'not found'; then exit 1; fi; \
     done
@@ -127,6 +143,6 @@ RUN set -eux; \
 WORKDIR /data
 
 LABEL org.opencontainers.image.title="HyPhy" \
-      org.opencontainers.image.version="2.5.103" \
+      org.opencontainers.image.version="2.5.104" \
       org.opencontainers.image.source="https://github.com/veg/hyphy" \
       org.opencontainers.image.licenses="MIT"

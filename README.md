@@ -7,12 +7,12 @@ Package identity:
 - name: `hyphy`
 - command: `taf-hyphy`
 - kind: `tool`
-- version: `2.5.103-r1`
+- version: `2.5.104-r1`
 - license: Apache-2.0
 - upstream: [veg/hyphy](https://github.com/veg/hyphy)
-- upstream tag: `2.5.103`
-- container image: `ghcr.io/taffish/hyphy:2.5.103-r1`
-- runtime identity: `HYPHY 2.5.103(MP)` or `HYPHY 2.5.103(MPI)` for Linux
+- upstream tag: `2.5.104`
+- container image: `ghcr.io/taffish/hyphy:2.5.104-r1`
+- runtime identity: `HYPHY 2.5.104(MP)` or `HYPHY 2.5.104(MPI)` for Linux
 
 ## What This App Packages
 
@@ -22,16 +22,25 @@ selection, recombination, molecular-clock and model testing, plus the HyPhy
 Batch Language (HBL) for custom analyses.
 
 The app exposes upstream `hyphy` without an app-specific argument shim. It is
-built from the exact `2.5.103` source archive for native `linux/amd64` and
-`linux/arm64`, and includes the complete installed standard analysis library.
+built from the pinned official `2.5.104` archive with the disclosed local patch
+for native `linux/amd64` and `linux/arm64`, and includes the complete installed
+standard analysis library.
 
 ## Release Changes
 
-Upstream 2.5.103 supersedes 2.5.102, whose executable still reported 2.5.101.
-It includes GARD AICc/preflight and breakpoint-coordinate fixes, optimizer
-numerical-error handling, and BUSTED-PH/contrast-MEME corrections. This app
-builds the official 2.5.103 source without changing scientific algorithms.
-See the [upstream release](https://github.com/veg/hyphy/releases/tag/2.5.103).
+Official tag `2.5.104` fixes GARD/MPI exit and non-interactive logging issues.
+This is a tag-only upstream version; it is not a GitHub Release.
+See the [fixed upstream source](https://github.com/veg/hyphy/tree/8756090f34916767d1c1f743cdd38a0adfc1a78e).
+
+This TAFFISH build includes one explicitly disclosed
+[numerical bracketing patch](docker/patches/README.md). When both tested endpoints
+improve on the midpoint, it follows the better endpoint instead of an inherited
+direction. This addresses the reproduced saturated-branch failure in the official
+FUBAR Phase 1 regression. It changes optimizer search behavior, not statistical
+models, likelihood formulas, input filtering, or default inference thresholds.
+Fitted results can change; do not label this binary as an unmodified upstream
+build or assume bitwise equivalence with old analyses. The patch and checksums
+are included in the image provenance.
 
 ## Scope
 
@@ -47,14 +56,14 @@ HyPhy consumes prepared alignments and trees; it does not replace an aligner
 or general-purpose tree inference program. The separate `hyphy-analyses`
 repository is not bundled, but additional HBL files can be supplied normally.
 
-The current 2.5.103 CMake project builds the Linux CLI/OpenMP and MPI
+The current 2.5.104 CMake project builds the Linux CLI/OpenMP and MPI
 executables; it does not define the shared-library target mentioned by legacy
 upstream README text. Consequently this app does not claim or package
 `libhyphy`, Python bindings, or R bindings.
 
 ## Container Contents
 
-- `hyphy` and `HYPHYMP`: OpenMP multithreaded HyPhy 2.5.103
+- `hyphy` and `HYPHYMP`: OpenMP multithreaded HyPhy 2.5.104
 - `HYPHYMPI` and `mpirun`: MPI executable and Open MPI launcher
 - `/opt/hyphy/share/hyphy/`: complete upstream analyses, models, genetic
   codes, HBL libraries, and small upstream data resources
@@ -65,10 +74,16 @@ upstream README text. Consequently this app does not claim or package
 No compiler, headers, CMake tree, source checkout, Python, or R runtime is in
 the final image.
 
+The validated local images occupy 225,089,049 bytes on arm64 and 215,671,890
+bytes on amd64 (uncompressed engine size, not registry download size).
+Runtime libraries account for most of this; build tools and package-download
+caches are excluded. No further large, safely removable runtime component was
+identified within the supported CLI/OpenMP/MPI scope.
+
 ## Usage
 
 After the maintainer publishes this candidate, install with
-`taf install hyphy 2.5.103-r1`. The installed command is `taf-hyphy`.
+`taf install hyphy 2.5.104-r1`. The installed command is `taf-hyphy`.
 
 Show the upstream command summary and exact runtime identity:
 
@@ -171,7 +186,8 @@ analysis, so use an explicit output path in scripted runs.
 ## Resources and Platform
 
 Native images support `linux/amd64` and `linux/arm64`. OpenMP analyses use
-`CPU=N`; if omitted, HyPhy may see all CPUs exposed by the container backend.
+`CPU=N` as a maximum; automatic tuning may select fewer threads. If omitted,
+HyPhy may see all CPUs exposed by the container backend.
 MPI jobs use one process per rank and additional memory per rank. Runtime and
 memory vary strongly with alignment length, taxon count, model, partitions,
 and resampling settings.
@@ -196,9 +212,21 @@ license and source provenance are retained. Sites may share their own prepared
 inputs read-only via normal backend binds; no app-managed external repository
 is assumed.
 
-For repeatability, pin both `CPU=N` and `ENV=RANDOM_SEED=N` as well as input,
-model, analysis and app version. Parallel floating-point reductions can differ
-with thread count/platform; package smoke is not a scientific equivalence claim.
+For repeatability, record the app, method/model, input, seed, and effective
+thread settings. To request a fixed number of threads instead of automatic
+tuning, use the upstream environment setting (keep the inner quotes through
+TAFFISH command mode):
+
+```sh
+taf-hyphy hyphy CPU=4 "'ENV=NUMBER_THREADS=4;RANDOM_SEED=123;'" slac \
+  --alignment coding.nex --branches All --samples 0 --output fixed.SLAC.json
+```
+
+The requested count is bounded by `CPU=N` and available OpenMP resources.
+Parallel reductions and optimization paths can vary with thread count/platform;
+a fixed seed alone does not guarantee identical fits. Inspect convergence and
+validate inference on your own data; package regression tests are not production
+scientific acceptance.
 
 For portable amd64 images the build disables build-host AVX and SSE4
 auto-detection and uses the generic HyPhy kernel. arm64 keeps the upstream
@@ -213,7 +241,7 @@ included.
 
 [Datamonkey](https://www.datamonkey.org/) is a separate online analysis
 service, and [HyPhy Vision](https://vision.hyphy.org/) is a separate online
-viewer for HyPhy JSON. Neither is a HyPhy 2.5.103 entry point or runtime
+viewer for HyPhy JSON. Neither is a HyPhy 2.5.104 entry point or runtime
 dependency, so neither is embedded in this container. Uploading biological
 data or result JSON to those services leaves the local TAFFISH execution
 boundary; review privacy and institutional policy first.
@@ -229,7 +257,7 @@ and pass the TAFFISH GUI rules and checklist independently.
 Normal local analyses and all package smoke tests run without a network.
 HyPhy's HBL language nevertheless includes the libcurl-backed `GetURL`
 primitive, and some historical bundled handbook examples reference old HTTP
-URLs. In upstream 2.5.103, `GetURL` disables TLS peer and host verification.
+URLs. In upstream 2.5.104, `GetURL` disables TLS peer and host verification.
 Do not rely on it for trusted or sensitive downloads. Fetch remote inputs with
 a verified external process, check their hashes, and then pass local files to
 HyPhy.
@@ -247,35 +275,34 @@ HyPhy.
 
 ## Testing
 
-Independent, fresh, network-disabled smoke containers verify exact version and
-source provenance, command and analysis help, direct HBL standard-library
-execution, a real SLAC JSON result from plain and gzip-compressed alignments,
-a two-rank `MPISend`/`MPIReceive` round trip, and valid/singular AICc cases.
-The current candidate passed 91 fresh exact probes and 69 real wrapper checks:
+Release validation covers exact version/provenance, analysis help, direct HBL,
+plain/gzip SLAC outputs, two-rank MPI, AICc and the unchanged upstream FUBAR
+Phase 1 guard. The FUBAR guard runs with fixed 1/2/4 and automatic thread
+selection; fixtures are copied to fresh writable scratch. An installed model
+library remains read-only, including when shared through a real host bind.
 
-| Capability | Docker | Podman | Apptainer |
-| --- | --- | --- | --- |
-| Native amd64 exact offline smoke | PASS normal + read-only | PASS normal + read-only | PASS contained read-only SIF |
-| Native arm64 exact offline smoke | PASS normal + read-only | Not separately validated | Not separately validated |
-| Ordinary-user bound output, custom HBL/library, local two-rank MPI | PASS on amd64 | PASS on amd64 | PASS on amd64 |
+The patched candidate passed the original counterexample, direction unit checks,
+thread/seed/input-order controls and official FEL, MEME, aBSREL, BUSTED, RELAX
+and normal FUBAR regressions on native arm64 and amd64. Normal arm64 NEON is
+retained; a separate non-NEON control was also tested. Original upstream test
+assertions were not relaxed.
 
-The arm64 exact suite includes HBL, SLAC, gzip, MPI and AICc. Additional local
-arm64 wrapper checks were interrupted when Docker Desktop stopped; they are
-not counted as a complete wrapper pass. The native-platform and backend axes
-above are independently covered; no app-specific backend/mount/architecture
-coupling was found. ARM64 Podman/Apptainer combinations and multi-node MPI are
-not separately validated. Actual post-publication Index/Action failures must
-be repaired through a new immutable release, never by replacing an old tag.
+Final local images passed 126 exact smoke executions and 155 real wrapper calls
+across arm64 Docker/Podman and xjp native amd64 Docker/Podman/Apptainer.
+These include offline and ordinary-user read-only execution, persistent outputs,
+GARD/MPI exits, quoting, shared-library write rejection and failure diagnostics.
+Infrastructure/transport failures were retained separately; complete affected
+wrapper groups passed after recovery. These are pre-publication local results,
+not evidence that a public tag or image has already been released.
 
-Uncompressed image sizes are 216,130,655 bytes (amd64) and 225,470,175 bytes
-(arm64). On amd64 the installed HyPhy tree is 11 MiB; runtime libraries dominate
-the image. Source, build tools and apt download/list caches are excluded; no
-large, clearly dispensable runtime payload was identified.
+Build-time checks are limited to serial identity, help, tiny HBL and linkage.
+MPI initialization and full analyses run after building, so BuildKit restrictions
+are not mistaken for unsupported ARM64. Compilers, source/build trees and APT
+download/list caches are excluded from runtime.
 
-Build-time checks
-are limited to version, help, tiny HBL and library linkage; MPI and full analysis
-smoke run at runtime. This does not replace scientific validation on production
-alignments or exhaustive verification of all upstream methods.
+Single-host MPI is the packaged validation scope, not multi-node scheduler/ABI
+integration, exhaustive validation of every HBL method or scientific acceptance
+of production alignments. Post-publication CI/GHCR/Index are checked separately.
 
 ## License and Citation
 

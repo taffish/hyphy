@@ -1,7 +1,7 @@
 [package]
 name = "hyphy"
 kind = "tool"
-version = "2.5.103"
+version = "2.5.104"
 release = 1
 license = "Apache-2.0"
 main = "src/main.taf"
@@ -17,7 +17,7 @@ pipe = true
 command_mode = true
 
 [container]
-image = "ghcr.io/taffish/hyphy:2.5.103-r1"
+image = "ghcr.io/taffish/hyphy:2.5.104-r1"
 dockerfile = "docker/Dockerfile"
 build_platforms = "linux/amd64,linux/arm64"
 
@@ -31,10 +31,10 @@ name = "HyPhy"
 type = "github"
 repo = "veg/hyphy"
 homepage = "https://www.hyphy.org/"
-release_url = "https://github.com/veg/hyphy/releases/tag/2.5.103"
-downloads = "https://codeload.github.com/veg/hyphy/tar.gz/refs/tags/2.5.103"
-version = "2.5.103"
-commit = "1ac8cf4e82efff0d0de09c1ad822b775d0191c7a"
+release_url = "https://github.com/veg/hyphy/tree/2.5.104"
+downloads = "https://codeload.github.com/veg/hyphy/tar.gz/refs/tags/2.5.104"
+version = "2.5.104"
+commit = "8756090f34916767d1c1f743cdd38a0adfc1a78e"
 license = "MIT"
 citation = "Kosakovsky Pond SL, Poon AFY, Velazquez R, Weaver S, Hepler NL, Murrell B, Shank SD, Magalis BR, Bouvier D, Nekrutenko A, Wisotsky S, Spielman SJ, Frost SDW, Muse SV. HyPhy 2.5-A Customizable Platform for Evolutionary Hypothesis Testing Using Phylogenies. Mol Biol Evol. 2020;37(1):295-299."
 doi = "10.1093/molbev/msz197"
@@ -45,4 +45,4 @@ watch = "tags"
 backend = "docker"
 timeout = 180
 exist = ["hyphy", "HYPHYMP", "HYPHYMPI", "mpirun", "hyphy-smoke"]
-test = ["hyphy-smoke identity", "hyphy-smoke help", "hyphy-smoke hbl", "hyphy-smoke slac", "hyphy-smoke compressed", "hyphy-smoke mpi", "hyphy-smoke aicc"]
+test = ["hyphy-smoke identity", "hyphy-smoke help", "hyphy-smoke hbl", "hyphy-smoke slac", "hyphy-smoke compressed", "hyphy-smoke mpi", "hyphy-smoke aicc", "hyphy-smoke fubar"]

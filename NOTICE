@@ -1,7 +1,7 @@
 TAFFISH packaging is licensed under Apache-2.0.
 
 docker/smoke/cd2-reduced.fna is copied from HyPhy tests/hbltests/data/CD2_reduced.fna.
-The current source reference is HyPhy tag 2.5.103, commit
-1ac8cf4e82efff0d0de09c1ad822b775d0191c7a (veg/hyphy on GitHub).
+The current source reference is HyPhy tag 2.5.104, commit
+8756090f34916767d1c1f743cdd38a0adfc1a78e (veg/hyphy on GitHub).
 HyPhy copyright and MIT permission are reproduced in THIRD_PARTY_LICENSES/HyPhy.txt.
 The container also preserves the full upstream license and Debian component notices.

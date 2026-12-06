@@ -1,0 +1,17 @@
+--- a/src/core/likefunc.cpp
++++ b/src/core/likefunc.cpp
+@@ -6433,6 +6433,14 @@
+           BufferToConsole(buf);
+         }
+       } else {
++        // Both endpoints improve on the midpoint. Follow the better one;
++        // a rounding-sized rise on a plateau must not hide a larger gain.
++        // Preserve the previous direction when the endpoints tie.
++        if (leftValue > rightValue) {
++          movingLeft = true;
++        } else if (rightValue > leftValue) {
++          movingLeft = false;
++        }
+         if (movingLeft) {
+           middle = left;
+         } else {
