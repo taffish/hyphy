@@ -1,32 +1,37 @@
-# hyphy
+# HyPhy
 
-`hyphy` packages [HyPhy](https://github.com/veg/hyphy) for TAFFISH.
+HyPhy tests evolutionary hypotheses using sequence alignments and phylogenetic trees.
 
-Package identity:
+> If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
 
-- name: `hyphy`
-- command: `taf-hyphy`
-- kind: `tool`
-- version: `2.5.104-r1`
-- license: Apache-2.0
-- upstream: [veg/hyphy](https://github.com/veg/hyphy)
-- upstream tag: `2.5.104`
-- container image: `ghcr.io/taffish/hyphy:2.5.104-r1`
-- runtime identity: `HYPHY 2.5.104(MP)` or `HYPHY 2.5.104(MPI)` for Linux
+**TAFFISH Tool** · `hyphy` · `2.5.104-r1` · [Upstream](https://www.hyphy.org/) · [TAFFISH Hub](https://taffish.github.io/en/apps/hyphy/2.5.104-r1/)
 
-## What This App Packages
+**[Installation](#installation) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
-HyPhy is a programmable platform for evolutionary hypothesis testing with
-phylogenies. It supplies standard analyses for site-, branch-, and gene-level
-selection, recombination, molecular-clock and model testing, plus the HyPhy
-Batch Language (HBL) for custom analyses.
+## Installation
 
-The app exposes upstream `hyphy` without an app-specific argument shim. It is
-built from the pinned official `2.5.104` archive with the disclosed local patch
-for native `linux/amd64` and `linux/arm64`, and includes the complete installed
-standard analysis library.
+New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
 
-## Release Changes
+Container platforms: `linux/amd64`, `linux/arm64`.
+
+```sh
+taf update
+taf install hyphy 2.5.104-r1
+```
+
+## Quick Start
+
+Use a copy of the codon alignment `coding-alignment.nex` with an embedded tree whose tip names match the sequences. Work in a fresh writable directory.
+
+```sh
+taf-hyphy-v2.5.104-r1 hyphy CPU=8 ENV=RANDOM_SEED=123 slac  --alignment coding-alignment.nex  --branches All  --output coding-alignment.SLAC.json
+```
+
+Open `coding-alignment.SLAC.json` for the SLAC results and check the terminal for any errors.
+
+## Usage
+
+### Release Changes
 
 Official tag `2.5.104` fixes GARD/MPI exit and non-interactive logging issues.
 This is a tag-only upstream version; it is not a GitHub Release.
@@ -42,47 +47,7 @@ Fitted results can change; do not label this binary as an unmodified upstream
 build or assume bitwise equivalence with old analyses. The patch and checksums
 are included in the image provenance.
 
-## Scope
-
-Supported runtime surfaces are:
-
-- `hyphy`: OpenMP-enabled command-line analyses and direct HBL execution
-- `HYPHYMP`: upstream-compatible alias for the same multithreaded executable
-- `HYPHYMPI`: MPI-enabled HBL and analyses, launched through `mpirun`
-- standard analyses listed by `hyphy --help`, including SLAC, FEL, MEME,
-  FUBAR, BUSTED, aBSREL, RELAX, GARD, FADE, PRIME, BGM, and utilities
-
-HyPhy consumes prepared alignments and trees; it does not replace an aligner
-or general-purpose tree inference program. The separate `hyphy-analyses`
-repository is not bundled, but additional HBL files can be supplied normally.
-
-The current 2.5.104 CMake project builds the Linux CLI/OpenMP and MPI
-executables; it does not define the shared-library target mentioned by legacy
-upstream README text. Consequently this app does not claim or package
-`libhyphy`, Python bindings, or R bindings.
-
-## Container Contents
-
-- `hyphy` and `HYPHYMP`: OpenMP multithreaded HyPhy 2.5.104
-- `HYPHYMPI` and `mpirun`: MPI executable and Open MPI launcher
-- `/opt/hyphy/share/hyphy/`: complete upstream analyses, models, genetic
-  codes, HBL libraries, and small upstream data resources
-- OpenBLAS, zlib, libcurl, OpenMP, and Open MPI runtime libraries
-- `/opt/hyphy/share/doc/`: upstream license/release notes, pinned source
-  provenance, and installed Debian package inventory
-
-No compiler, headers, CMake tree, source checkout, Python, or R runtime is in
-the final image.
-
-The validated local images occupy 225,089,049 bytes on arm64 and 215,671,890
-bytes on amd64 (uncompressed engine size, not registry download size).
-Runtime libraries account for most of this; build tools and package-download
-caches are excluded. No further large, safely removable runtime component was
-identified within the supported CLI/OpenMP/MPI scope.
-
-## Usage
-
-After the maintainer publishes this candidate, install with
+Install this release with
 `taf install hyphy 2.5.104-r1`. The installed command is `taf-hyphy`.
 
 Show the upstream command summary and exact runtime identity:
@@ -130,7 +95,130 @@ taf-hyphy mpirun -np 4 HYPHYMPI gard \
   --output alignment.GARD.json
 ```
 
-## Backend Selection
+### Command Mode
+
+`taf-hyphy hyphy ...`, `taf-hyphy HYPHYMPI ...`, and
+`taf-hyphy mpirun ...` run explicit packaged executables. This is the
+recommended form for analyses and MPI jobs.
+
+Use `taf-hyphy -- --help`, `taf-hyphy -- --version`, or `taf-hyphy -- -i`
+when the first argument for the default `hyphy` command starts with `-`.
+
+### TAFFISH help
+
+```sh
+taf-hyphy-v2.5.104-r1 --help
+```
+
+See [this release on TAFFISH Hub](https://taffish.github.io/en/apps/hyphy/2.5.104-r1/) for the original help and, where available, structured guides, parameters and command previews.
+
+## Inputs and Outputs
+
+### Inputs
+
+| Input | Meaning | Notes |
+| --- | --- | --- |
+| Alignment | Nucleotide, codon, or amino-acid sequences | Supported formats include FASTA, NEXUS, PHYLIP, and MEGA; individual analyses impose additional requirements. |
+| Tree | Newick phylogeny | May be embedded in NEXUS/FASTA input or passed separately where the analysis exposes `--tree`. Branch labels select foreground/test sets. |
+| HBL file | Custom HyPhy Batch Language program | Can load the packaged standard library or user-supplied HBL modules. |
+| JSON/snapshot | Prior result or saved fit | Method-specific restart, post-processing, or visualization input. |
+
+For codon methods, use an in-frame alignment, a consistent genetic code, no
+unhandled stop codons, and sequence names that match the tree tips. Run each
+analysis with `--help` to see its exact required and conditional arguments.
+
+### Outputs
+
+Modern standard analyses normally write a structured JSON report through
+`--output`; default names are often derived from the alignment path. Methods
+may also create model-fit snapshots, trees, tables, or Markdown-style progress
+on stdout. Output ownership and overwrite behavior are defined by each HBL
+analysis, so use an explicit output path in scripted runs.
+
+## Technical Details
+
+Release: [v2.5.104-r1](https://github.com/taffish/hyphy/tree/v2.5.104-r1) · [Package manifest](https://github.com/taffish/hyphy/blob/93857fd30f1a9f0d2fa472bd4a8f1621c27be87d/taffish.toml) · Image: `ghcr.io/taffish/hyphy:2.5.104-r1`
+
+<details>
+<summary>Package overview</summary>
+
+`hyphy` packages [HyPhy](https://github.com/veg/hyphy) for TAFFISH.
+
+Package identity:
+
+- name: `hyphy`
+- command: `taf-hyphy`
+- kind: `tool`
+- version: `2.5.104-r1`
+- license: Apache-2.0
+- upstream: [veg/hyphy](https://github.com/veg/hyphy)
+- upstream tag: `2.5.104`
+- container image: `ghcr.io/taffish/hyphy:2.5.104-r1`
+- runtime identity: `HYPHY 2.5.104(MP)` or `HYPHY 2.5.104(MPI)` for Linux
+
+</details>
+
+<details>
+<summary>What This App Packages</summary>
+
+HyPhy is a programmable platform for evolutionary hypothesis testing with
+phylogenies. It supplies standard analyses for site-, branch-, and gene-level
+selection, recombination, molecular-clock and model testing, plus the HyPhy
+Batch Language (HBL) for custom analyses.
+
+The app exposes upstream `hyphy` without an app-specific argument shim. It is
+built from the pinned official `2.5.104` archive with the disclosed local patch
+for native `linux/amd64` and `linux/arm64`, and includes the complete installed
+standard analysis library.
+
+</details>
+
+<details>
+<summary>Scope</summary>
+
+Supported runtime surfaces are:
+
+- `hyphy`: OpenMP-enabled command-line analyses and direct HBL execution
+- `HYPHYMP`: upstream-compatible alias for the same multithreaded executable
+- `HYPHYMPI`: MPI-enabled HBL and analyses, launched through `mpirun`
+- standard analyses listed by `hyphy --help`, including SLAC, FEL, MEME,
+  FUBAR, BUSTED, aBSREL, RELAX, GARD, FADE, PRIME, BGM, and utilities
+
+HyPhy consumes prepared alignments and trees; it does not replace an aligner
+or general-purpose tree inference program. The separate `hyphy-analyses`
+repository is not bundled, but additional HBL files can be supplied normally.
+
+The current 2.5.104 CMake project builds the Linux CLI/OpenMP and MPI
+executables; it does not define the shared-library target mentioned by legacy
+upstream README text. Consequently this app does not claim or package
+`libhyphy`, Python bindings, or R bindings.
+
+</details>
+
+<details>
+<summary>Container Contents</summary>
+
+- `hyphy` and `HYPHYMP`: OpenMP multithreaded HyPhy 2.5.104
+- `HYPHYMPI` and `mpirun`: MPI executable and Open MPI launcher
+- `/opt/hyphy/share/hyphy/`: complete upstream analyses, models, genetic
+  codes, HBL libraries, and small upstream data resources
+- OpenBLAS, zlib, libcurl, OpenMP, and Open MPI runtime libraries
+- `/opt/hyphy/share/doc/`: upstream license/release notes, pinned source
+  provenance, and installed Debian package inventory
+
+No compiler, headers, CMake tree, source checkout, Python, or R runtime is in
+the final image.
+
+The validated local images occupy 225,089,049 bytes on arm64 and 215,671,890
+bytes on amd64 (uncompressed engine size, not registry download size).
+Runtime libraries account for most of this; build tools and package-download
+caches are excluded. No further large, safely removable runtime component was
+identified within the supported CLI/OpenMP/MPI scope.
+
+</details>
+
+<details>
+<summary>Backend Selection</summary>
 
 Ordinary analyses use the same wrapper command on Docker, Podman, or Apptainer.
 For example, the following launch two local MPI ranks; use an MPI-capable
@@ -153,37 +241,10 @@ persistent outputs. Work in a new analysis directory and explicitly choose
 output paths; upstream methods may also write adjacent fit/sidecar files.
 Keep original inputs backed up or use a writable working copy.
 
-## Command Mode
+</details>
 
-`taf-hyphy hyphy ...`, `taf-hyphy HYPHYMPI ...`, and
-`taf-hyphy mpirun ...` run explicit packaged executables. This is the
-recommended form for analyses and MPI jobs.
-
-Use `taf-hyphy -- --help`, `taf-hyphy -- --version`, or `taf-hyphy -- -i`
-when the first argument for the default `hyphy` command starts with `-`.
-
-## Inputs
-
-| Input | Meaning | Notes |
-| --- | --- | --- |
-| Alignment | Nucleotide, codon, or amino-acid sequences | Supported formats include FASTA, NEXUS, PHYLIP, and MEGA; individual analyses impose additional requirements. |
-| Tree | Newick phylogeny | May be embedded in NEXUS/FASTA input or passed separately where the analysis exposes `--tree`. Branch labels select foreground/test sets. |
-| HBL file | Custom HyPhy Batch Language program | Can load the packaged standard library or user-supplied HBL modules. |
-| JSON/snapshot | Prior result or saved fit | Method-specific restart, post-processing, or visualization input. |
-
-For codon methods, use an in-frame alignment, a consistent genetic code, no
-unhandled stop codons, and sequence names that match the tree tips. Run each
-analysis with `--help` to see its exact required and conditional arguments.
-
-## Outputs
-
-Modern standard analyses normally write a structured JSON report through
-`--output`; default names are often derived from the alignment path. Methods
-may also create model-fit snapshots, trees, tables, or Markdown-style progress
-on stdout. Output ownership and overwrite behavior are defined by each HBL
-analysis, so use an explicit output path in scripted runs.
-
-## Resources and Platform
+<details>
+<summary>Resources and Platform</summary>
 
 Native images support `linux/amd64` and `linux/arm64`. OpenMP analyses use
 `CPU=N` as a maximum; automatic tuning may select fewer threads. If omitted,
@@ -233,7 +294,10 @@ auto-detection and uses the generic HyPhy kernel. arm64 keeps the upstream
 ARMv8 NEON path. This avoids QEMU/runner-specific binaries while retaining the
 normal OpenMP and BLAS implementations on both architectures.
 
-## GUI and Companion Boundary
+</details>
+
+<details>
+<summary>GUI and Companion Boundary</summary>
 
 This is a CLI/HBL app, not a GUI app. Current official documentation describes
 the old local HyPhy desktop GUIs as out of date and unsupported. They are not
@@ -252,7 +316,10 @@ deployment surface rather than a dependency of the native CLI, so it is not
 bundled here. A future browser package should be a dedicated GUI/service app
 and pass the TAFFISH GUI rules and checklist independently.
 
-## Network and Security Boundary
+</details>
+
+<details>
+<summary>Network and Security Boundary</summary>
 
 Normal local analyses and all package smoke tests run without a network.
 HyPhy's HBL language nevertheless includes the libcurl-backed `GetURL`
@@ -262,18 +329,10 @@ Do not rely on it for trusted or sensitive downloads. Fetch remote inputs with
 a verified external process, check their hashes, and then pass local files to
 HyPhy.
 
-## Troubleshooting
+</details>
 
-- If `slac` is reported as a missing executable, use
-  `taf-hyphy hyphy slac ...`; bare `slac` is intercepted by command mode.
-- If an analysis prompts unexpectedly, run `taf-hyphy hyphy ANALYSIS --help`
-  and supply every required or conditionally required keyword.
-- For tree/alignment errors, check tip-name equality, codon frame, stop codons,
-  genetic code, and branch-label syntax.
-- For MPI errors, start with two local ranks and avoid multiplying OpenMP
-  threads per rank unintentionally.
-
-## Testing
+<details>
+<summary>Testing</summary>
 
 Release validation covers exact version/provenance, analysis help, direct HBL,
 plain/gzip SLAC outputs, two-rank MPI, AICc and the unchanged upstream FUBAR
@@ -304,7 +363,24 @@ Single-host MPI is the packaged validation scope, not multi-node scheduler/ABI
 integration, exhaustive validation of every HBL method or scientific acceptance
 of production alignments. Post-publication CI/GHCR/Index are checked separately.
 
+</details>
+
+## Troubleshooting
+
+- If `slac` is reported as a missing executable, use
+  `taf-hyphy hyphy slac ...`; bare `slac` is intercepted by command mode.
+- If an analysis prompts unexpectedly, run `taf-hyphy hyphy ANALYSIS --help`
+  and supply every required or conditionally required keyword.
+- For tree/alignment errors, check tip-name equality, codon frame, stop codons,
+  genetic code, and branch-label syntax.
+- For MPI errors, start with two local ranks and avoid multiplying OpenMP
+  threads per rank unintentionally.
+
 ## License and Citation
+
+TAFFISH packaging: `Apache-2.0`.
+
+Upstream license information: MIT.
 
 TAFFISH app packaging: Apache-2.0. HyPhy remains MIT licensed.
 The upstream-derived CD2 smoke fixture retains its notice in
@@ -317,3 +393,7 @@ Kosakovsky Pond SL, Poon AFY, Velazquez R, et al. HyPhy 2.5—A Customizable
 Platform for Evolutionary Hypothesis Testing Using Phylogenies. *Molecular
 Biology and Evolution*. 2020;37(1):295-299.
 [doi:10.1093/molbev/msz197](https://doi.org/10.1093/molbev/msz197).
+
+### Citing TAFFISH
+
+Han K et al. [TAFFISH: shell-native command-level reproducibility for bioinformatics](https://doi.org/10.1093/bioinformatics/btag825). *Bioinformatics*. 2026;42(12):btag825.
