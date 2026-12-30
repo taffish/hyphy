@@ -8,6 +8,15 @@ HyPhy tests evolutionary hypotheses using sequence alignments and phylogenetic t
 
 **[Installation](#installation) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
+## What's Included
+
+HyPhy 2.5.104 includes built-in analyses and the HyPhy Batch Language interpreter.
+
+- `hyphy` is the default OpenMP program. `HYPHYMP` points to the same executable.
+- `HYPHYMPI` supports local MPI jobs. Multi-node execution has not been validated.
+
+The additional `hyphy-analyses` collection is separate. Use verified local inputs because the HBL `GetURL` function disables TLS verification.
+
 ## Installation
 
 New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
