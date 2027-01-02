@@ -8,7 +8,7 @@ HyPhy is developed by the [HyPhy project](https://www.hyphy.org/). [TAFFISH](htt
 
 **TAFFISH Tool** · `hyphy` · `2.5.104-r1`
 
-📖 **Documentation** — Find installation instructions and package help on [TAFFISH Hub](https://taffish.github.io/en/apps/hyphy/2.5.104-r1/).\
+📖 **Usage guide** — See how to install and use this version on [TAFFISH Hub](https://taffish.github.io/en/apps/hyphy/2.5.104-r1/).\
 📦 **Container images** — Available on [Docker Hub](https://hub.docker.com/r/taffish/hyphy) and [GHCR](https://github.com/taffish/hyphy/pkgs/container/hyphy).
 
 **[Installation](#installation) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
